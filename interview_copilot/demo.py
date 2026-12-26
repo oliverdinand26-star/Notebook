@@ -1,4 +1,4 @@
-"""Vorgefertigte Antworten fuer ``--demo``: zeigt die Oberflaeche ohne API-Schluessel."""
+"""Vorgefertigte Antworten fuer ``--demo``: zeigt die Oberflaeche ohne Claude."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ class CannedAssistant:
         reached = [stage for stage in self._stages if stage["ab_zeile"] <= len(lines)]
         return (reached or self._stages[:1])[-1]
 
-    async def questions(self, lines, running, case_map, on_partial) -> list[dict]:
+    async def questions(self, lines, running, case_map) -> list[dict]:
         await asyncio.sleep(0.6)
         return self._stage(lines)["fragen"]
 

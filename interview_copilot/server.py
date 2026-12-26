@@ -13,8 +13,9 @@ import numpy as np
 from aiohttp import WSMsgType, web
 
 from . import hotkey
-from .assistant import Assistant, AssistantError
-from .audio import ME, OTHER, LiveSource, list_devices
+from .assistant import Assistant
+from .audio import OTHER, LiveSource, list_devices
+from .claude_code import AssistantError
 from .config import PACKAGE_DIR
 from .guide import read_guide
 from .session import Session
@@ -29,12 +30,14 @@ LEVEL_EVERY = 0.2
 class Copilot:
     """Zustand der App. Alle Methoden laufen im Event-Loop, ausser wo anders vermerkt."""
 
-    def __init__(self, directory: pathlib.Path, make_assistant, make_transcriber=None, demo=None, wav=None):
+    def __init__(self, directory: pathlib.Path, make_assistant, make_transcriber=None, demo=None, wav=None,
+                 problem: str | None = None):
         self.directory = directory
         self._make_assistant = make_assistant  # guide -> Assistant
         self._make_transcriber = make_transcriber or Transcriber
         self._demo = demo
         self._wav = wav
+        self._problem = problem  # warum Claude nicht antworten wird
         self._loop = asyncio.get_running_loop()
         self._sockets: set[web.WebSocketResponse] = set()
         self.session: Session | None = None
@@ -76,6 +79,7 @@ class Copilot:
             "laeuft": self.running,
             "demo": self._demo is not None,
             "datei": self._wav is not None,
+            "problem": self._problem,
             "leitfaden": self.guide_name(),
             "sitzung": self.session.snapshot() if self.session else None,
         }
@@ -221,10 +225,7 @@ class Copilot:
     async def _question(self) -> None:
         session = self.session
         try:
-            questions = await self._assistant.questions(
-                list(session.lines), dict(self._partials), session.case_map,
-                lambda partial: self.send("frage_teil", fragen=partial),
-            )
+            questions = await self._assistant.questions(list(session.lines), dict(self._partials), session.case_map)
         except AssistantError as exc:
             self.send("fragefehler", text=str(exc))
             return

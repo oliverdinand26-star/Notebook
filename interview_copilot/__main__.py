@@ -5,15 +5,16 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 import pathlib
 import sys
 import webbrowser
 
-import anthropic
 from aiohttp import web
 
-from .assistant import Assistant, AssistantError, UnavailableAssistant, choose_model
+from .assistant import Assistant, UnavailableAssistant
 from .audio import WavSource
+from .claude_code import AssistantError, ClaudeCode, find_claude
 from .config import PACKAGE_DIR, data_dir, load_env_file, load_study
 from .demo import CannedAssistant
 from .server import Copilot, build_app, register_hotkeys
@@ -33,6 +34,18 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+async def connect(directory: pathlib.Path) -> ClaudeCode:
+    program = find_claude()
+    if not program:
+        raise AssistantError(
+            "Claude Code ist nicht installiert. In PowerShell „irm https://claude.ai/install.ps1 | iex“ ausführen, "
+            "danach „claude auth login“, dann neu starten."
+        )
+    claude = ClaudeCode([program], directory / "claude", os.environ.get("CLAUDE_MODEL", "").strip() or "opus")
+    await claude.check()
+    return claude
+
+
 async def serve(args: argparse.Namespace) -> None:
     directory = data_dir()
     study = load_study(directory)
@@ -42,23 +55,25 @@ async def serve(args: argparse.Namespace) -> None:
     else:
         ensure_models(directory / "modelle")
 
+    claude, problem = None, None
     if args.demo:
         make_assistant = lambda _guide: CannedAssistant(demo)  # noqa: E731
     else:
         try:
-            client = anthropic.AsyncAnthropic()
-            model = await choose_model(client)
+            claude = await connect(directory)
         except AssistantError as exc:
-            # Transkribieren geht auch ohne Claude; der Hinweis erscheint bei jedem Versuch wieder.
-            reason = str(exc)
-            print(f"Achtung, nur Transkript: {reason}")
-            make_assistant = lambda _guide: UnavailableAssistant(reason)  # noqa: E731
+            # Transkribieren geht auch ohne Claude.
+            problem = str(exc)
+            print(f"Achtung, nur Transkript: {problem}")
+            make_assistant = lambda _guide: UnavailableAssistant(problem)  # noqa: E731
         else:
-            print(f"Claude-Modell: {model}")
-            make_assistant = lambda guide: Assistant(client, model, study, guide)  # noqa: E731
+            print(f"Claude läuft über dein Abo (Modell: {claude.model}).")
+            make_assistant = lambda guide: Assistant(claude, study, guide)  # noqa: E731
 
     wav = (lambda sink, on_end: WavSource(args.datei, sink, on_end)) if args.datei else None
-    copilot = Copilot(directory, make_assistant, demo=demo, wav=wav)
+    copilot = Copilot(directory, make_assistant, demo=demo, wav=wav, problem=problem)
+    if claude:
+        claude.on_notice = lambda text: copilot.send("hinweis", quelle="abo", text=text)
     runner = web.AppRunner(build_app(copilot, args.port))
     await runner.setup()
     await web.TCPSite(runner, "127.0.0.1", args.port).start()

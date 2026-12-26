@@ -42,7 +42,6 @@ function empfangen(n) {
     case "pegel": return pegel(n.werte);
     case "hinweis": return hinweis(n.quelle, n.text);
     case "frage_laeuft": hinweis("frage", null); return $("fragen").classList.add("laeuft");
-    case "frage_teil": return zeichneFragen(n.fragen);
     case "frage": sitzung.fragen.push(n.fragen); fragenIndex = sitzung.fragen.length - 1; return zeichneFragen(n.fragen);
     case "fragefehler": $("fragen").classList.remove("laeuft"); return hinweis("frage", n.text);
     case "fall_laeuft": hinweis("fall", null); $("fall-knopf").disabled = true; return;
@@ -84,6 +83,7 @@ async function startseite() {
   $("zustimmungsfeld").hidden = zustand.demo;
   $("startart").hidden = !ohneTon;
   $("startart").textContent = zustand.demo ? "Demo mit einem erfundenen Gespräch." : "Der Ton kommt aus einer Datei.";
+  $("problem").textContent = zustand.problem ? `Nur Transkript, ohne Fragen und Prozessbild: ${zustand.problem}` : "";
   if (zustand.leitfaden) $("leitfadenname").textContent = zustand.leitfaden;
   if (ohneTon) return;
   const antwort = await (await fetch("/geraete")).json();

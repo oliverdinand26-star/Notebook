@@ -15,16 +15,27 @@ Leitfaden und Studienprofil.
 ## Start unter Windows
 
 1. Python 3.11 oder neuer installieren (python.org).
-2. `.env.example` nach `.env` kopieren und `ANTHROPIC_API_KEY` eintragen.
+2. Claude Code installieren: in PowerShell `irm https://claude.ai/install.ps1 | iex`, dann ein neues
+   Fenster öffnen, `claude auth login` ausführen und mit dem Konto des Claude-Abos anmelden.
 3. `interview_copilot.bat` doppelklicken. Beim ersten Mal werden Pakete und das Sprachmodell
    geladen (rund 490 MB).
 
-Erst einmal ansehen, ohne API-Schlüssel und Ton: `interview_copilot.bat --demo`.
+Erst einmal ansehen, ohne Claude und Ton: `interview_copilot.bat --demo`.
 Mit echten Antworten von Claude auf das Demo-Gespräch: `interview_copilot.bat --demo-mit-claude`.
 
 Von Hand: `pip install -r interview_copilot/requirements.txt`, dann `python -m interview_copilot`.
-Statt des Schlüssels geht auch `ant auth login`
-([Anleitung](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart)).
+
+## Kosten
+
+Fragen und Prozessbild laufen über das Claude-Abo und zählen auf dessen normales Nutzungslimit. Ein
+API-Schlüssel wird weder gebraucht noch benutzt, auch wenn einer in der `.env` steht.
+
+- Rechnet Claude Code nicht über ein Abo ab, fragt das Tool Claude nicht.
+- Sind im Konto Zusatzguthaben aktiv, pausiert das Tool bei 95 % des Abo-Limits. Ganz sicher ist es,
+  sie unter Claude → Einstellungen → Nutzung auszuschalten.
+- Ab 80 % erscheint ein Hinweis. Ist das Limit erreicht, läuft das Transkript weiter, Fragen und
+  Prozessbild gibt es wieder nach dem Zurücksetzen.
+- `CLAUDE_MODEL=sonnet` in der `.env` verbraucht weniger vom Limit als das voreingestellte Opus.
 
 ## Im Interview
 
@@ -53,14 +64,20 @@ Alles Studienbezogene liegt außerhalb des Repos in `<Benutzerordner>/InterviewC
 ## Datenschutz
 
 Die Einwilligung muss Transkription **und** KI-Auswertung in der Cloud nennen; eine Zustimmung nur
-zur Aufnahme reicht dafür nicht. Je nach Modell speichert Anthropic Anfragen bis zu 30 Tage.
+zur Aufnahme reicht dafür nicht.
+
+Bei Free, Pro, Max und Ultra entscheidet eine Einstellung, ob Anthropic mit den Texten trainieren darf.
+Vor dem ersten Interview unter <https://claude.ai/settings/data-privacy-controls> ausschalten:
+Dann speichert Anthropic sie 30 Tage, sonst bis zu 5 Jahre
+([Quelle](https://code.claude.com/docs/en/data-usage)).
+
 Namen und Firmen, die im Gespräch fallen, stehen unverändert im Transkript.
 
 ## Technik
 
 - Sprachmodell: NVIDIA Parakeet TDT 0.6B v3 über `sherpa-onnx`, Deutsch und Englisch ohne Umschalten.
   Kurze Sätze mit Fachwörtern werden manchmal falsch erkannt.
-- Claude: neuestes verfügbares Opus-Modell, mit `CLAUDE_MODEL` in der `.env` festlegbar. Lehnt es
-  eine Anfrage ab, übernimmt automatisch ein anderes Claude-Modell.
+- Claude: ein Aufruf von `claude -p` je Frage oder Prozessbild, ohne Werkzeuge und ohne
+  gespeicherte Sitzung.
 - Die Seite ist nur vom eigenen Rechner aus erreichbar.
 - Tests: `pip install pytest`, dann `python -m pytest tests`.

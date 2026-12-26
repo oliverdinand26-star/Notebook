@@ -3,17 +3,12 @@
 from __future__ import annotations
 
 import json
-import os
-from collections.abc import Callable
-
-import anthropic
-import jiter
 
 from .audio import ME, OTHER
+from .claude_code import AssistantError, ClaudeCode
 from .config import Study
 from .session import Line
 
-_BETAS = ["server-side-fallback-2026-07-01"]
 # Transkriptzeilen je Inhaltsblock. Volle Bloecke aendern sich nie mehr und bleiben im Prompt-Cache.
 _LINES_PER_BLOCK = 10
 
@@ -104,6 +99,7 @@ def map_schema(study: Study) -> dict:
         "id": _TEXT,
         "titel": _TEXT,
         "kurz": _TEXT,
+        "offen": _list(_TEXT),
         "schritte": _list(
             _object(
                 id=_TEXT,
@@ -116,7 +112,6 @@ def map_schema(study: Study) -> dict:
                 weiter=_list(_object(nach=_TEXT, bedingung=_TEXT)),
             )
         ),
-        "offen": _list(_TEXT),
     }
     if study.pflichtinfos:
         case["pflichtinfos"] = _list(
@@ -126,7 +121,9 @@ def map_schema(study: Study) -> dict:
                 inhalt=_TEXT,
             )
         )
-    return _object(faelle=_list(_object(**case)), aktiver_fall=_TEXT)
+    # Die lange Liste zuletzt: Sonst vergisst Claude oft die kurzen Felder dahinter und muss alles neu schreiben.
+    case["schritte"] = case.pop("schritte")
+    return _object(aktiver_fall=_TEXT, faelle=_list(_object(**case)))
 
 
 def system_prompt(study: Study, guide: str) -> str:
@@ -152,7 +149,8 @@ def build_content(lines: list[Line], running: dict[str, str], case_map: dict | N
     ]
     full_blocks = len(lines) // _LINES_PER_BLOCK
     if full_blocks:
-        blocks[full_blocks - 1]["cache_control"] = {"type": "ephemeral"}
+        # 1h wie Claude Code selbst; eine kuerzere Dauer lehnt die API an dieser Stelle ab.
+        blocks[full_blocks - 1]["cache_control"] = {"type": "ephemeral", "ttl": "1h"}
     tail = "".join(f"\n[läuft noch] {speaker}: {text}" for speaker, text in running.items() if text)
     state = json.dumps(case_map, ensure_ascii=False) if case_map else "noch keins"
     blocks.append({
@@ -162,84 +160,21 @@ def build_content(lines: list[Line], running: dict[str, str], case_map: dict | N
     return blocks
 
 
-class AssistantError(Exception):
-    """Fehler mit einer Meldung, die so in der Oberflaeche stehen kann."""
-
-
-def _explain(exc: Exception) -> str:
-    if isinstance(exc, anthropic.AuthenticationError):
-        return "Der API-Schlüssel wird nicht akzeptiert."
-    if isinstance(exc, anthropic.PermissionDeniedError):
-        return "Der API-Schlüssel hat keine Berechtigung für dieses Modell."
-    if isinstance(exc, anthropic.NotFoundError):
-        return "Das eingestellte Claude-Modell gibt es nicht."
-    if isinstance(exc, anthropic.RateLimitError):
-        return "Claude ist gerade ausgelastet oder dein Limit ist erreicht."
-    if isinstance(exc, anthropic.APIStatusError):
-        return f"Claude meldet einen Fehler ({exc.status_code}): {exc.message}"
-    if isinstance(exc, anthropic.APIConnectionError):
-        return "Keine Verbindung zu Claude."
-    return "Kein API-Schlüssel gefunden. Bitte ANTHROPIC_API_KEY in die Datei .env eintragen und neu starten."
-
-
 class Assistant:
-    def __init__(self, client: anthropic.AsyncAnthropic, model: str, study: Study, guide: str):
-        self._client = client
-        self.model = model
+    def __init__(self, claude: ClaudeCode, study: Study, guide: str):
+        self._claude = claude
+        self._claude.set_system(system_prompt(study, guide))
         self._map_schema = map_schema(study)
-        self._pflichtinfos = study.pflichtinfos
-        self._system = [{
-            "type": "text",
-            "text": system_prompt(study, guide),
-            "cache_control": {"type": "ephemeral"},
-        }]
 
-    async def questions(self, lines, running, case_map, on_partial: Callable[[list[dict]], None]) -> list[dict]:
-        def forward(partial: dict) -> None:
-            started = [q for q in partial.get("fragen", []) if q.get("frage")]
-            if started:
-                on_partial(started)
-
+    async def questions(self, lines, running, case_map) -> list[dict]:
         content = build_content(lines, running, case_map, _QUESTIONS_TASK)
-        result = await self._ask(content, QUESTIONS_SCHEMA, forward)
+        result = await self._claude.ask(content, QUESTIONS_SCHEMA)
         if not result["fragen"]:
             raise AssistantError("Claude hat keine Frage geliefert. Bitte noch einmal drücken.")
         return result["fragen"][:2]
 
     async def case_map(self, lines, running, case_map) -> dict:
-        return await self._ask(build_content(lines, running, case_map, _MAP_TASK), self._map_schema)
-
-    async def _ask(self, content: list[dict], schema: dict, on_partial=None) -> dict:
-        try:
-            async with self._client.beta.messages.stream(
-                model=self.model,
-                max_tokens=16_000,
-                betas=_BETAS,
-                fallbacks="default",
-                system=self._system,
-                messages=[{"role": "user", "content": content}],
-                # Niedrig, weil im Gespraech jede Sekunde zaehlt.
-                output_config={"effort": "low", "format": {"type": "json_schema", "schema": schema}},
-            ) as stream:
-                buffer = ""
-                async for event in stream:
-                    if event.type == "content_block_start":
-                        buffer = ""
-                    elif event.type == "content_block_delta" and event.delta.type == "text_delta":
-                        buffer += event.delta.text
-                        if on_partial and buffer.strip():
-                            partial = jiter.from_json(buffer.encode(), partial_mode="trailing-strings")
-                            if isinstance(partial, dict):
-                                on_partial(partial)
-                message = await stream.get_final_message()
-            if message.stop_reason != "end_turn":
-                raise AssistantError(f"Claude hat abgebrochen ({message.stop_reason}). Bitte noch einmal drücken.")
-            text = [block.text for block in message.content if block.type == "text"][-1]
-            return json.loads(text)
-        except (anthropic.AnthropicError, TypeError) as exc:
-            raise AssistantError(_explain(exc)) from exc
-        except (ValueError, IndexError) as exc:
-            raise AssistantError("Die Antwort von Claude war unvollständig. Bitte noch einmal drücken.") from exc
+        return await self._claude.ask(build_content(lines, running, case_map, _MAP_TASK), self._map_schema)
 
 
 class UnavailableAssistant:
@@ -253,17 +188,3 @@ class UnavailableAssistant:
 
     async def case_map(self, *_args) -> dict:
         raise AssistantError(self._reason)
-
-
-async def choose_model(client: anthropic.AsyncAnthropic) -> str:
-    """Prueft den Zugang und nimmt das neueste Opus-Modell, falls ``CLAUDE_MODEL`` nichts vorgibt."""
-
-    try:
-        if wanted := os.environ.get("CLAUDE_MODEL", "").strip():
-            return (await client.models.retrieve(wanted)).id
-        opus = [model async for model in client.models.list(limit=100) if model.id.startswith("claude-opus-")]
-    except (anthropic.AnthropicError, TypeError) as exc:
-        raise AssistantError(_explain(exc)) from exc
-    if not opus:
-        raise AssistantError("Kein Opus-Modell verfügbar. Bitte CLAUDE_MODEL in der .env setzen.")
-    return max(opus, key=lambda model: model.created_at).id

@@ -1,19 +1,18 @@
-"""Tests ohne Tongeraete, Sprachmodell und API-Schluessel: ``python -m pytest tests``."""
+"""Tests ohne Tongeraete, Sprachmodell und Claude-Anmeldung: ``python -m pytest tests``."""
 
 import asyncio
 import io
 import json
+import sys
+import time
 import zipfile
 
-import anthropic
 import pytest
-from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer, unused_port
 
-from interview_copilot.assistant import (
-    Assistant, AssistantError, build_content, choose_model, map_schema,
-)
+from interview_copilot.assistant import Assistant, build_content, map_schema
 from interview_copilot.audio import ME, OTHER
+from interview_copilot.claude_code import AssistantError, ClaudeCode, find_claude
 from interview_copilot.config import PACKAGE_DIR, Study, load_study
 from interview_copilot.demo import CannedAssistant
 from interview_copilot.guide import read_guide
@@ -74,89 +73,146 @@ def test_running_sentence_and_case_map_reach_the_prompt():
     assert "[läuft noch] Gegenüber: und dann" in last and "[läuft noch] Ich" not in last and "f1" in last
 
 
-# --- Claude-Anbindung gegen einen nachgebauten API-Server ---
+# --- Claude-Anbindung gegen ein nachgebautes Claude Code ---
 
-def sse(answer, stop_reason="end_turn"):
-    message = {"id": "m", "type": "message", "role": "assistant", "model": "test", "content": [],
-               "stop_reason": None, "stop_sequence": None, "usage": {"input_tokens": 1, "output_tokens": 1}}
-    events = [{"type": "message_start", "message": message},
-              {"type": "content_block_start", "index": 0, "content_block": {"type": "text", "text": ""}}]
-    events += [{"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": answer[i:i + 15]}}
-               for i in range(0, len(answer), 15)]
-    events += [{"type": "content_block_stop", "index": 0},
-               {"type": "message_delta", "delta": {"stop_reason": stop_reason, "stop_sequence": None},
-                "usage": {"output_tokens": 5}},
-               {"type": "message_stop"}]
-    return "".join(f"event: {e['type']}\ndata: {json.dumps(e)}\n\n" for e in events)
-
-
-def with_api(handler, use):
-    """Startet einen API-Ersatz und ruft ``use(client, requests)`` auf."""
-
-    async def run():
-        requests = []
-
-        async def catch(request):
-            requests.append((request, await request.json() if request.can_read_body else None))
-            return handler(request)
-
-        app = web.Application()
-        app.router.add_route("*", "/{path:.*}", catch)
-        async with TestServer(app) as server:
-            async with anthropic.AsyncAnthropic(
-                api_key="test", base_url=str(server.make_url("")).rstrip("/"), max_retries=0
-            ) as client:
-                return await use(client, requests)
-
-    return asyncio.run(run())
+FAKE = """
+import json, os, pathlib, sys
+here = pathlib.Path(__file__).parent
+seen = {"args": sys.argv[1:], "env": dict(os.environ), "cwd": os.getcwd()}
+if sys.argv[1:] != ["auth", "status"]:
+    seen["message"] = json.loads(sys.stdin.buffer.readline())
+    seen["system"] = pathlib.Path(sys.argv[sys.argv.index("--system-prompt-file") + 1]).read_text("utf-8")
+with (here / "aufrufe.jsonl").open("a") as log:
+    log.write(json.dumps(seen) + "\\n")
+print((here / "ausgabe.txt").read_text("utf-8"), flush=True)
+"""
+INIT = {"type": "system", "subtype": "init", "apiKeySource": "none"}
+FRAGEN = [{"frage": f"Wie läuft Schritt {n} ab?", "art": "Verständnis", "grund": "unklar"} for n in (1, 2, 3)]
+FERTIG = {"type": "result", "is_error": False, "structured_output": {"fragen": FRAGEN}}
 
 
-def test_questions_stream_in_and_arrive_complete():
-    wanted = [{"frage": f"Wie läuft Schritt {n} ab?", "art": "Verständnis", "grund": "unklar"} for n in (1, 2, 3)]
-    partials = []
-
-    async def use(client, requests):
-        assistant = Assistant(client, "modell-x", STUDY, "Leitfadentext")
-        result = await assistant.questions(lines(3), {}, None, partials.append)
-        return result, requests[0]
-
-    result, (request, body) = with_api(
-        lambda _r: web.Response(text=sse(json.dumps({"fragen": wanted})), content_type="text/event-stream"), use)
-    assert result == wanted[:2]
-    assert len(partials) > 2 and wanted[0]["frage"].startswith(partials[0][0]["frage"])
-    assert body["model"] == "modell-x" and body["stream"] is True and body["fallbacks"] == "default"
-    assert "server-side-fallback-2026-07-01" in request.headers["anthropic-beta"]
-    assert body["output_config"]["effort"] == "low" and "Leitfadentext" in body["system"][0]["text"]
+def limits(used=0.1, **more):
+    window = {"utilization": used, "resetsAt": time.time() + 600}
+    return {"type": "rate_limit_event", "rate_limit_info": {
+        "status": "allowed", "rateLimitType": "five_hour", "overageStatus": "rejected", "isUsingOverage": False,
+        "resetsAt": time.time() + 600, "unifiedWindows": {"five_hour": window}, **more}}
 
 
-@pytest.mark.parametrize("response, message", [
-    (lambda _r: web.Response(text=sse("", "refusal"), content_type="text/event-stream"), "refusal"),
-    (lambda _r: web.Response(text=sse('{"fragen": [{"fra', "end_turn"), content_type="text/event-stream"), "unvollständig"),
-    (lambda _r: web.json_response({"type": "error", "error": {"type": "authentication_error", "message": "x"}}, status=401), "Schlüssel"),
-    (lambda _r: web.json_response({"type": "error", "error": {"type": "rate_limit_error", "message": "x"}}, status=429), "ausgelastet"),
+class Fake:
+    """Ein Programm, das sich wie ``claude`` verhaelt und mitschreibt, womit es aufgerufen wurde."""
+
+    def __init__(self, folder):
+        self.folder = folder
+        (folder / "claude.py").write_text(FAKE, encoding="utf-8")
+        self.claude = ClaudeCode([sys.executable, str(folder / "claude.py")], folder / "leer")
+        self.notices = []
+        self.claude.on_notice = self.notices.append
+
+    def says(self, *events):
+        text = "\n".join(e if isinstance(e, str) else json.dumps(e) for e in events)
+        (self.folder / "ausgabe.txt").write_text(text, encoding="utf-8")
+
+    def ask(self):
+        return asyncio.run(Assistant(self.claude, STUDY, "Leitfadentext").questions(lines(12), {}, None))
+
+    @property
+    def calls(self):
+        log = self.folder / "aufrufe.jsonl"
+        return [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
+
+
+@pytest.fixture
+def fake(tmp_path):
+    return Fake(tmp_path)
+
+
+def test_questions_arrive_with_all_the_context_sent(fake):
+    fake.says(INIT, limits(), FERTIG)
+    assert fake.ask() == FRAGEN[:2]
+    call = fake.calls[0]
+    assert "Leitfadentext" in call["system"] and "Aussage 12" in json.dumps(call["message"], ensure_ascii=False)
+    assert call["args"][call["args"].index("--model") + 1] == "opus"
+    assert call["args"][call["args"].index("--tools") + 1] == "" and "--no-session-persistence" in call["args"]
+    assert fake.notices == [None]
+
+
+def test_api_keys_never_reach_claude_code(fake, monkeypatch):
+    for name in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_USE_BEDROCK"):
+        monkeypatch.setenv(name, "geheim")
+    fake.says(INIT, limits(), FERTIG)
+    fake.ask()
+    assert "geheim" not in fake.calls[0]["env"].values()
+
+
+@pytest.mark.parametrize("events", [
+    [{**INIT, "apiKeySource": "/login managed key"}, limits(), FERTIG],
+    [INIT, FERTIG],  # kein Abo-Limit genannt, also vermutlich kein Abo
 ])
-def test_failures_become_readable_messages(response, message):
-    async def use(client, _requests):
+def test_anything_but_the_subscription_is_refused_for_good(fake, events):
+    fake.says(*events)
+    with pytest.raises(AssistantError, match="nicht über dein Abo"):
+        fake.ask()
+    fake.says(INIT, limits(), FERTIG)
+    with pytest.raises(AssistantError, match="nicht über dein Abo"):
+        fake.ask()
+    assert len(fake.calls) == 1
+
+
+@pytest.mark.parametrize("limit", [limits(0.96, overageStatus="allowed"), limits(1.0, isUsingOverage=True)])
+def test_pauses_before_extra_usage_is_billed(fake, limit):
+    fake.says(INIT, limit, FERTIG)
+    assert fake.ask() == FRAGEN[:2]
+    assert "pausiert bis" in fake.notices[-1]
+    with pytest.raises(AssistantError, match="Zusatzkosten"):
+        fake.ask()
+    assert len(fake.calls) == 1
+
+
+def test_without_extra_usage_the_limit_may_be_used_up(fake):
+    fake.says(INIT, limits(0.97), FERTIG)
+    assert fake.ask() == fake.ask() == FRAGEN[:2]
+    assert "97%" in fake.notices[-1]
+
+
+@pytest.mark.parametrize("events, message", [
+    ([INIT, limits(status="rejected"), {"type": "result", "is_error": True, "result": "limit"}], "Abo-Limit ist erreicht"),
+    ([INIT, {"type": "result", "is_error": True, "result": "Overloaded"}], "Overloaded"),
+    ([INIT, limits(), {"type": "result", "is_error": False}], "unvollständig"),
+    (["error: unknown option '--safe-mode'"], "claude update"),
+    (["Absturz"], "abgebrochen. Absturz"),
+])
+def test_failures_become_readable_messages(fake, events, message):
+    fake.says(*events)
+    with pytest.raises(AssistantError, match=message):
+        fake.ask()
+
+
+@pytest.mark.parametrize("status, message", [
+    ({"loggedIn": False}, "nicht angemeldet"),
+    ({"loggedIn": True, "apiProvider": "firstParty", "apiKeySource": "/login managed key"}, "nicht über dein Abo"),
+    ({"loggedIn": True, "apiProvider": "bedrock"}, "nicht über dein Abo"),
+    ({"loggedIn": True, "apiProvider": "firstParty"}, None),
+])
+def test_sign_in_is_checked_before_the_interview(fake, status, message):
+    fake.says(json.dumps(status))
+    if message:
         with pytest.raises(AssistantError, match=message):
-            await Assistant(client, "m", STUDY, "").questions(lines(1), {}, None, lambda _p: None)
-
-    with_api(response, use)
-
-
-def test_missing_key_is_named(monkeypatch):
-    for name in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_MODEL"):
-        monkeypatch.delenv(name, raising=False)
-    monkeypatch.setenv("HOME", "/nirgendwo")
-    with pytest.raises(AssistantError, match="ANTHROPIC_API_KEY"):
-        asyncio.run(choose_model(anthropic.AsyncAnthropic(base_url="http://127.0.0.1:9")))
+            asyncio.run(fake.claude.check())
+    else:
+        asyncio.run(fake.claude.check())
 
 
-def test_newest_opus_is_chosen(monkeypatch):
-    monkeypatch.delenv("CLAUDE_MODEL", raising=False)
-    models = [("claude-opus-alt", "2025-01-01"), ("claude-opus-neu", "2026-05-01"), ("claude-andere", "2026-09-01")]
-    data = [{"type": "model", "id": i, "display_name": i, "created_at": f"{d}T00:00:00Z"} for i, d in models]
-    page = {"data": data, "has_more": False, "first_id": models[0][0], "last_id": models[-1][0]}
-    assert with_api(lambda _r: web.json_response(page), lambda c, _r: choose_model(c)) == "claude-opus-neu"
+def test_missing_program_is_reported(tmp_path):
+    with pytest.raises(AssistantError, match="nicht starten"):
+        asyncio.run(ClaudeCode([str(tmp_path / "fehlt")], tmp_path / "leer").check())
+
+
+def test_program_behind_the_npm_script_is_found(tmp_path, monkeypatch):
+    program = tmp_path / "node_modules/@anthropic-ai/claude-code/bin/claude.exe"
+    program.parent.mkdir(parents=True)
+    program.touch()
+    monkeypatch.setattr("shutil.which", lambda _name: str(tmp_path / "claude.CMD"))
+    assert find_claude() == str(program)
 
 
 def test_every_schema_object_is_closed():
@@ -167,6 +223,8 @@ def test_every_schema_object_is_closed():
             check(child)
 
     check(map_schema(STUDY))
+    case = map_schema(STUDY)["properties"]["faelle"]["items"]
+    assert list(case["properties"])[-1] == "schritte"
 
 
 # --- Server ---
