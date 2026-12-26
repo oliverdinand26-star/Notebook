@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interview-Copilot</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body data-ansicht="laden">
+
+<form id="start" class="start" autocomplete="off">
+  <h1>Interview vorbereiten</h1>
+  <p id="startart" class="startart" hidden></p>
+  <label>Kürzel, ohne Namen oder Firma
+    <input id="kuerzel" placeholder="z. B. I07" maxlength="40">
+  </label>
+  <div id="geraete">
+    <label>Dein Mikrofon <select id="mikrofon"></select></label>
+    <label>Hier hörst du dein Gegenüber <select id="ausgabe"></select></label>
+    <p class="hilfe">Nimm ein Headset. Über Lautsprecher landet dein Gegenüber auch in deinem Mikrofon und erscheint doppelt.</p>
+  </div>
+  <div class="feld">
+    <span>Leitfaden</span>
+    <div class="datei">
+      <button type="button" id="leitfadenwahl" class="leise">Datei wählen</button>
+      <span id="leitfadenname">Noch keiner. Word, Markdown oder Text.</span>
+      <input id="leitfaden" type="file" accept=".docx,.md,.txt" hidden>
+    </div>
+  </div>
+  <label class="haken" id="zustimmungsfeld">
+    <input type="checkbox" id="zustimmung">
+    <span>Mein Gegenüber hat zugestimmt, dass das Gespräch transkribiert und der Text von einer KI in der Cloud ausgewertet wird.</span>
+  </label>
+  <p id="startfehler" class="fehler" role="alert"></p>
+  <button type="submit" id="los" class="haupt">Interview starten</button>
+</form>
+
+<div id="live" class="live">
+  <header>
+    <strong id="titel"></strong>
+    <span id="uhr" class="uhr">00:00</span>
+    <span class="pegel"><span>Ich</span><i id="pegel-ich"></i></span>
+    <span class="pegel"><span>Gegenüber</span><i id="pegel-gegen"></i></span>
+    <span id="hinweis" class="hinweis" role="status"></span>
+    <button id="stopp" class="leise">Beenden</button>
+  </header>
+
+  <section class="frage" aria-live="polite">
+    <div id="fragen" class="fragen"></div>
+    <div class="knoepfe">
+      <button id="fragen-knopf" class="haupt">Nächste Frage<kbd>Strg Alt F</kbd></button>
+      <div class="paar">
+        <button id="zurueck" class="leise" disabled>Vorherige</button>
+        <button id="fall-knopf" class="leise" title="Strg+Alt+V">Bild auffrischen</button>
+      </div>
+    </div>
+  </section>
+
+  <main>
+    <section class="fall">
+      <div id="reiter" class="reiter"></div>
+      <div id="bild" class="bild"></div>
+      <div id="stand" class="stand"></div>
+    </section>
+    <section class="transkript" aria-label="Transkript"><div id="zeilen"></div></section>
+  </main>
+</div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

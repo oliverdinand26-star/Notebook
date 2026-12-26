@@ -1,0 +1,25 @@
+# Studienprofil. Beim ersten Start wird diese Vorlage nach
+# <Benutzerordner>/InterviewCopilot/studie.toml kopiert. Dort anpassen, nicht hier.
+
+thema = "Wie Unternehmen KI-Agenten in ihren Arbeitsabläufen einsetzen"
+
+forschungsfragen = [
+  "Welche Aufgaben übernehmen KI-Agenten im Arbeitsablauf?",
+]
+
+# Worauf Nachfragen besonders zielen sollen.
+fokus = [
+  "konkrete Beispiele statt allgemeiner Einschätzungen",
+]
+
+# Was am Ende zu jedem Fall bekannt sein muss. Erscheint als Checkliste.
+pflichtinfos = [
+  "Was macht der Agent?",
+  "Wer nutzt das Ergebnis?",
+]
+
+# Zeilen im Prozessbild, von oben nach unten.
+akteure = ["Mensch", "KI-Agent", "System"]
+
+# Kurze Etiketten, die Claude an einzelne Schritte hängen darf.
+etiketten = ["liest", "entscheidet", "schreibt"]

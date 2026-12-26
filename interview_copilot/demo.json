@@ -1,0 +1,644 @@
+{
+ "zeilen": [
+  {
+   "sprecher": "Ich",
+   "text": "Können Sie mir einen konkreten Einsatz beschreiben, bei dem ein Agent im Alltag mitarbeitet?"
+  },
+  {
+   "sprecher": "Gegenüber",
+   "text": "Ja, gern. Bei uns laufen Störungsmeldungen von Aufzügen ein, meistens per Telefon oder über das Portal der Hausverwaltung. Früher hat die Leitstelle jede Meldung von Hand aufgenommen."
+  },
+  {
+   "sprecher": "Ich",
+   "text": "Und wie läuft das heute?"
+  },
+  {
+   "sprecher": "Gegenüber",
+   "text": "Heute liest der Agent die Meldung, schaut in der Wartungshistorie nach und ordnet die Störung einer Kategorie zu. Wenn jemand im Aufzug feststeckt, geht das sofort an die Leitstelle, da macht der Agent gar nichts."
+  },
+  {
+   "sprecher": "Ich",
+   "text": "Und wenn niemand feststeckt?"
+  },
+  {
+   "sprecher": "Gegenüber",
+   "text": "Dann sucht er einen passenden Techniker und trägt den Einsatz in den Tourenplan ein. Der Techniker bekommt das aufs Handy, fährt hin und schreibt danach seinen Bericht."
+  },
+  {
+   "sprecher": "Ich",
+   "text": "Trägt der Agent den Einsatz direkt ein?"
+  },
+  {
+   "sprecher": "Gegenüber",
+   "text": "Im Prinzip ja. Also, die Leitstelle schaut schon noch drauf, aber ehrlich gesagt nicht bei jedem Einsatz. Am Wochenende läuft das einfach durch."
+  },
+  {
+   "sprecher": "Ich",
+   "text": "Wie kam es dazu?"
+  },
+  {
+   "sprecher": "Gegenüber",
+   "text": "Am Anfang mussten wir alles bestätigen, das waren an manchen Tagen achtzig Stück. Irgendwann hat jemand die Regel für Standardfälle rausgenommen, und dann hat sich das so eingespielt."
+  }
+ ],
+ "stufen": [
+  {
+   "ab_zeile": 0,
+   "fallbild": {
+    "faelle": [
+     {
+      "id": "f1",
+      "titel": "Aufzugstörungen einplanen",
+      "kurz": "Störungsmeldungen kommen per Telefon oder Portal herein.",
+      "schritte": [
+       {
+        "id": "s1",
+        "text": "Meldung einer Störung geht ein",
+        "akteur": "Mensch",
+        "system": "Portal, Telefon",
+        "etikett": "",
+        "belegt": true,
+        "zeilen": [
+         2
+        ],
+        "weiter": [
+         {
+          "nach": "s2",
+          "bedingung": ""
+         }
+        ]
+       },
+       {
+        "id": "s2",
+        "text": "Was macht der Agent mit der Meldung?",
+        "akteur": "KI-Agent",
+        "system": "",
+        "etikett": "",
+        "belegt": false,
+        "zeilen": [],
+        "weiter": []
+       }
+      ],
+      "offen": [
+       "Aufgabe des Agenten",
+       "Rolle der Leitstelle heute"
+      ],
+      "pflichtinfos": [
+       {
+        "name": "Was macht der Agent?",
+        "stand": "offen",
+        "inhalt": ""
+       },
+       {
+        "name": "Wer nutzt das Ergebnis?",
+        "stand": "teilweise",
+        "inhalt": "Leitstelle"
+       }
+      ]
+     }
+    ],
+    "aktiver_fall": "f1"
+   },
+   "fragen": [
+    {
+     "frage": "Was passiert heute mit so einer Meldung, vom Eingang bis zur Reparatur?",
+     "art": "Verständnis",
+     "grund": "Der heutige Ablauf ist noch unbekannt"
+    },
+    {
+     "frage": "Können Sie mir die letzte Meldung beschreiben, die so hereinkam?",
+     "art": "Vertiefung",
+     "grund": "Ein Beispiel macht den Ablauf greifbar"
+    }
+   ]
+  },
+  {
+   "ab_zeile": 4,
+   "fallbild": {
+    "faelle": [
+     {
+      "id": "f1",
+      "titel": "Aufzugstörungen einplanen",
+      "kurz": "Agent sortiert Meldungen vor, Notfälle gehen direkt an Menschen.",
+      "schritte": [
+       {
+        "id": "s1",
+        "text": "Meldung einer Störung geht ein",
+        "akteur": "Mensch",
+        "system": "Portal, Telefon",
+        "etikett": "",
+        "belegt": true,
+        "zeilen": [
+         2
+        ],
+        "weiter": [
+         {
+          "nach": "s2",
+          "bedingung": ""
+         }
+        ]
+       },
+       {
+        "id": "s2",
+        "text": "Liest Meldung und Wartungshistorie, ordnet Kategorie zu",
+        "akteur": "KI-Agent",
+        "system": "Wartungshistorie",
+        "etikett": "liest",
+        "belegt": true,
+        "zeilen": [
+         4
+        ],
+        "weiter": [
+         {
+          "nach": "s3",
+          "bedingung": "Person steckt fest"
+         },
+         {
+          "nach": "s4",
+          "bedingung": "sonst"
+         }
+        ]
+       },
+       {
+        "id": "s3",
+        "text": "Übernimmt den Notfall sofort",
+        "akteur": "Mensch",
+        "system": "",
+        "etikett": "",
+        "belegt": true,
+        "zeilen": [
+         4
+        ],
+        "weiter": []
+       },
+       {
+        "id": "s4",
+        "text": "Was passiert bei normalen Störungen?",
+        "akteur": "KI-Agent",
+        "system": "",
+        "etikett": "",
+        "belegt": false,
+        "zeilen": [],
+        "weiter": []
+       }
+      ],
+      "offen": [
+       "Weg nach der Einordnung",
+       "Woran der Agent Notfälle erkennt"
+      ],
+      "pflichtinfos": [
+       {
+        "name": "Was macht der Agent?",
+        "stand": "teilweise",
+        "inhalt": "ordnet Störungen einer Kategorie zu"
+       },
+       {
+        "name": "Wer nutzt das Ergebnis?",
+        "stand": "teilweise",
+        "inhalt": "Leitstelle"
+       }
+      ]
+     }
+    ],
+    "aktiver_fall": "f1"
+   },
+   "fragen": [
+    {
+     "frage": "Wie geht es weiter, wenn niemand im Aufzug feststeckt?",
+     "art": "Verständnis",
+     "grund": "Der Normalfall nach der Einordnung fehlt"
+    },
+    {
+     "frage": "Woran erkennt der Agent, dass jemand feststeckt?",
+     "art": "Vertiefung",
+     "grund": "Der Notfall läuft ganz am Agenten vorbei"
+    }
+   ]
+  },
+  {
+   "ab_zeile": 6,
+   "fallbild": {
+    "faelle": [
+     {
+      "id": "f1",
+      "titel": "Aufzugstörungen einplanen",
+      "kurz": "Agent plant normale Störungen selbst ein, Notfälle übernimmt die Leitstelle.",
+      "schritte": [
+       {
+        "id": "s1",
+        "text": "Meldung einer Störung geht ein",
+        "akteur": "Mensch",
+        "system": "Portal, Telefon",
+        "etikett": "",
+        "belegt": true,
+        "zeilen": [
+         2
+        ],
+        "weiter": [
+         {
+          "nach": "s2",
+          "bedingung": ""
+         }
+        ]
+       },
+       {
+        "id": "s2",
+        "text": "Liest Meldung und Wartungshistorie, ordnet Kategorie zu",
+        "akteur": "KI-Agent",
+        "system": "Wartungshistorie",
+        "etikett": "liest",
+        "belegt": true,
+        "zeilen": [
+         4
+        ],
+        "weiter": [
+         {
+          "nach": "s3",
+          "bedingung": "Person steckt fest"
+         },
+         {
+          "nach": "s4",
+          "bedingung": "sonst"
+         }
+        ]
+       },
+       {
+        "id": "s3",
+        "text": "Leitstelle übernimmt den Notfall sofort",
+        "akteur": "Mensch",
+        "system": "",
+        "etikett": "",
+        "belegt": true,
+        "zeilen": [
+         4
+        ],
+        "weiter": []
+       },
+       {
+        "id": "s4",
+        "text": "Wählt Techniker und trägt Einsatz ein",
+        "akteur": "KI-Agent",
+        "system": "Tourenplan",
+        "etikett": "schreibt",
+        "belegt": true,
+        "zeilen": [
+         6
+        ],
+        "weiter": [
+         {
+          "nach": "s6",
+          "bedingung": ""
+         }
+        ]
+       },
+       {
+        "id": "s6",
+        "text": "Prüft jemand den Einsatz, bevor er rausgeht?",
+        "akteur": "Mensch",
+        "system": "",
+        "etikett": "",
+        "belegt": false,
+        "zeilen": [],
+        "weiter": [
+         {
+          "nach": "s5",
+          "bedingung": ""
+         }
+        ]
+       },
+       {
+        "id": "s5",
+        "text": "Techniker fährt hin und schreibt Bericht",
+        "akteur": "Mensch",
+        "system": "Handy",
+        "etikett": "",
+        "belegt": true,
+        "zeilen": [
+         6
+        ],
+        "weiter": []
+       }
+      ],
+      "offen": [
+       "Prüfung vor dem Einsatz",
+       "Auswahl des Technikers"
+      ],
+      "pflichtinfos": [
+       {
+        "name": "Was macht der Agent?",
+        "stand": "geklärt",
+        "inhalt": "ordnet Störungen ein und plant Techniker"
+       },
+       {
+        "name": "Wer nutzt das Ergebnis?",
+        "stand": "geklärt",
+        "inhalt": "Leitstelle und Techniker"
+       }
+      ]
+     }
+    ],
+    "aktiver_fall": "f1"
+   },
+   "fragen": [
+    {
+     "frage": "Was passiert zwischen dem Eintrag im Tourenplan und der Nachricht aufs Handy?",
+     "art": "Verständnis",
+     "grund": "Unklar, ob jemand den Einsatz prüft"
+    },
+    {
+     "frage": "Wie findet der Agent den passenden Techniker?",
+     "art": "Vertiefung",
+     "grund": "Auswahl wurde nur kurz erwähnt"
+    }
+   ]
+  },
+  {
+   "ab_zeile": 8,
+   "fallbild": {
+    "faelle": [
+     {
+      "id": "f1",
+      "titel": "Aufzugstörungen einplanen",
+      "kurz": "Agent plant normale Störungen selbst ein, geprüft wird nur noch ein Teil.",
+      "schritte": [
+       {
+        "id": "s1",
+        "text": "Meldung einer Störung geht ein",
+        "akteur": "Mensch",
+        "system": "Portal, Telefon",
+        "etikett": "",
+        "belegt": true,
+        "zeilen": [
+         2
+        ],
+        "weiter": [
+         {
+          "nach": "s2",
+          "bedingung": ""
+         }
+        ]
+       },
+       {
+        "id": "s2",
+        "text": "Liest Meldung und Wartungshistorie, ordnet Kategorie zu",
+        "akteur": "KI-Agent",
+        "system": "Wartungshistorie",
+        "etikett": "liest",
+        "belegt": true,
+        "zeilen": [
+         4
+        ],
+        "weiter": [
+         {
+          "nach": "s3",
+          "bedingung": "Person steckt fest"
+         },
+         {
+          "nach": "s4",
+          "bedingung": "sonst"
+         }
+        ]
+       },
+       {
+        "id": "s3",
+        "text": "Leitstelle übernimmt den Notfall sofort",
+        "akteur": "Mensch",
+        "system": "",
+        "etikett": "",
+        "belegt": true,
+        "zeilen": [
+         4
+        ],
+        "weiter": []
+       },
+       {
+        "id": "s4",
+        "text": "Wählt Techniker und trägt Einsatz ein",
+        "akteur": "KI-Agent",
+        "system": "Tourenplan",
+        "etikett": "schreibt",
+        "belegt": true,
+        "zeilen": [
+         6
+        ],
+        "weiter": [
+         {
+          "nach": "s6",
+          "bedingung": "werktags, teils"
+         },
+         {
+          "nach": "s5",
+          "bedingung": "Wochenende"
+         }
+        ]
+       },
+       {
+        "id": "s6",
+        "text": "Leitstelle schaut auf einen Teil der Einsätze",
+        "akteur": "Mensch",
+        "system": "Tourenplan",
+        "etikett": "",
+        "belegt": true,
+        "zeilen": [
+         8
+        ],
+        "weiter": [
+         {
+          "nach": "s5",
+          "bedingung": ""
+         }
+        ]
+       },
+       {
+        "id": "s5",
+        "text": "Techniker fährt hin und schreibt Bericht",
+        "akteur": "Mensch",
+        "system": "Handy",
+        "etikett": "",
+        "belegt": true,
+        "zeilen": [
+         6
+        ],
+        "weiter": []
+       }
+      ],
+      "offen": [
+       "Wer die Regel geändert hat",
+       "Was bei falscher Einplanung passiert",
+       "Auswahl des Technikers"
+      ],
+      "pflichtinfos": [
+       {
+        "name": "Was macht der Agent?",
+        "stand": "geklärt",
+        "inhalt": "ordnet Störungen ein und plant Techniker"
+       },
+       {
+        "name": "Wer nutzt das Ergebnis?",
+        "stand": "geklärt",
+        "inhalt": "Leitstelle und Techniker"
+       }
+      ]
+     }
+    ],
+    "aktiver_fall": "f1"
+   },
+   "fragen": [
+    {
+     "frage": "Sie sagten, am Wochenende läuft das einfach durch. Wie ist es dazu gekommen?",
+     "art": "Vertiefung",
+     "grund": "Prüfung gilt nur noch für einen Teil"
+    },
+    {
+     "frage": "Wann hat die Leitstelle zuletzt einen Einsatz geändert, und warum?",
+     "art": "Vertiefung",
+     "grund": "Zeigt, was beim Draufschauen passiert"
+    }
+   ]
+  },
+  {
+   "ab_zeile": 10,
+   "fallbild": {
+    "faelle": [
+     {
+      "id": "f1",
+      "titel": "Aufzugstörungen einplanen",
+      "kurz": "Agent plant normale Störungen selbst ein, geprüft wird nur noch ein Teil.",
+      "schritte": [
+       {
+        "id": "s1",
+        "text": "Meldung einer Störung geht ein",
+        "akteur": "Mensch",
+        "system": "Portal, Telefon",
+        "etikett": "",
+        "belegt": true,
+        "zeilen": [
+         2
+        ],
+        "weiter": [
+         {
+          "nach": "s2",
+          "bedingung": ""
+         }
+        ]
+       },
+       {
+        "id": "s2",
+        "text": "Liest Meldung und Wartungshistorie, ordnet Kategorie zu",
+        "akteur": "KI-Agent",
+        "system": "Wartungshistorie",
+        "etikett": "liest",
+        "belegt": true,
+        "zeilen": [
+         4
+        ],
+        "weiter": [
+         {
+          "nach": "s3",
+          "bedingung": "Person steckt fest"
+         },
+         {
+          "nach": "s4",
+          "bedingung": "sonst"
+         }
+        ]
+       },
+       {
+        "id": "s3",
+        "text": "Leitstelle übernimmt den Notfall sofort",
+        "akteur": "Mensch",
+        "system": "",
+        "etikett": "",
+        "belegt": true,
+        "zeilen": [
+         4
+        ],
+        "weiter": []
+       },
+       {
+        "id": "s4",
+        "text": "Wählt Techniker und trägt Einsatz ein",
+        "akteur": "KI-Agent",
+        "system": "Tourenplan",
+        "etikett": "schreibt",
+        "belegt": true,
+        "zeilen": [
+         6
+        ],
+        "weiter": [
+         {
+          "nach": "s6",
+          "bedingung": "werktags, teils"
+         },
+         {
+          "nach": "s5",
+          "bedingung": "Wochenende"
+         }
+        ]
+       },
+       {
+        "id": "s6",
+        "text": "Leitstelle schaut auf einen Teil der Einsätze",
+        "akteur": "Mensch",
+        "system": "Tourenplan",
+        "etikett": "",
+        "belegt": true,
+        "zeilen": [
+         8
+        ],
+        "weiter": [
+         {
+          "nach": "s5",
+          "bedingung": ""
+         }
+        ]
+       },
+       {
+        "id": "s5",
+        "text": "Techniker fährt hin und schreibt Bericht",
+        "akteur": "Mensch",
+        "system": "Handy",
+        "etikett": "",
+        "belegt": true,
+        "zeilen": [
+         6
+        ],
+        "weiter": []
+       }
+      ],
+      "offen": [
+       "Wer die Regel geändert hat",
+       "Was bei falscher Einplanung passiert",
+       "Auswahl des Technikers"
+      ],
+      "pflichtinfos": [
+       {
+        "name": "Was macht der Agent?",
+        "stand": "geklärt",
+        "inhalt": "ordnet Störungen ein und plant Techniker"
+       },
+       {
+        "name": "Wer nutzt das Ergebnis?",
+        "stand": "geklärt",
+        "inhalt": "Leitstelle und Techniker"
+       }
+      ]
+     }
+    ],
+    "aktiver_fall": "f1"
+   },
+   "fragen": [
+    {
+     "frage": "Wer hat damals entschieden, die Regel für Standardfälle herauszunehmen, und wie lief das ab?",
+     "art": "Vertiefung",
+     "grund": "„Irgendwann hat jemand die Regel rausgenommen“"
+    },
+    {
+     "frage": "Was passiert, wenn der Agent einen Einsatz falsch einplant?",
+     "art": "Verständnis",
+     "grund": "Der Fehlerfall fehlt im Ablauf"
+    }
+   ]
+  }
+ ]
+}

@@ -106,3 +106,8 @@ print("Zotero-Item:", key)
   Papern lohnt sich ein kurzer Blick in Zotero und ggf. eine manuelle Korrektur.
 - **Kosten:** Pro Paper fällt ein Claude-API-Aufruf an (Eingabe = PDF-Text, Ausgabe =
   Zusammenfassung). Die Zotero-API ist kostenlos.
+
+---
+
+Ebenfalls in diesem Repo: [`interview_copilot`](interview_copilot/README.md), eine Live-Hilfe für
+Forschungsinterviews mit Transkript, Prozessbild und Fragevorschlägen.
